@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chat Assistant</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+
+    <style>
+        :root { --border-color: #e5e7eb; }
+
+        body {
+            margin: 0; height: 100vh; font-family: Arial, sans-serif;
+            background: #f3f4f6; display: flex; justify-content: center;
+        }
+
+        .layout {
+            display: flex; width: 100%; max-width: 1400px; height: 100vh;
+        }
+
+        /* SIDEBAR */
+        .sidebar {
+            width: 240px; background: #fafafa; border-right: 1px solid #ddd;
+            padding: 1rem 0.75rem; display: flex; flex-direction: column; gap: 1.5rem;
+        }
+
+        .sidebar-logo {
+            width: 35px; height: 35px; border-radius: 50%; border: 1px solid var(--border-color);
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .nav-item {
+            display: flex; align-items: center; gap: 0.6rem;
+            padding: 0.6rem 0.7rem; border-radius: 0.7rem; cursor: pointer;
+            background: transparent; color: #444; border: none; font-size: 0.9rem;
+        }
+
+        .nav-item:hover { background: #e5e7eb; }
+        .nav-item.active { background: #111827; color: #fff; }
+
+        /* LIBRARY LIST */
+        #libraryList { list-style: none; padding-left: 0; margin-top: -1rem; }
+
+        .library-item {
+            padding: 0.4rem 0.6rem; background: #fff; border: 1px solid #ddd;
+            border-radius: 8px; margin-bottom: 0.4rem; cursor: pointer; font-size: 0.85rem;
+        }
+
+        .library-item:hover { background: #f3f4f6; }
+
+        /* MAIN AREA */
+        .main {
+            flex: 1; display: flex; align-items: center;
+            padding-left: 4rem; overflow-y: auto;
+        }
+
+        .hero { width: 100%; max-width: 720px; }
+        .hero-title { font-size: 2rem; font-weight: 600; margin-bottom: 0.5rem; }
+        .hero-subtitle { color: #6b7280; margin-bottom: 1.2rem; }
+
+        /* CHAT RESULT */
+        .result-container { margin-top: 1.2rem; }
+        .chat-block { margin-bottom: 2rem; }
+
+        .result-label {
+            font-size: 0.8rem; text-transform: uppercase;
+            color: #999; margin-bottom: 0.4rem;
+        }
+
+        .result-card {
+            background: #fff; border: 1px solid var(--border-color);
+            border-radius: 1rem; padding: 1.2rem 1.4rem;
+            line-height: 1.6; white-space: pre-wrap; margin-bottom: 1rem;
+        }
+
+        /* PROMPT BAR */
+        .prompt-bar {
+            display: flex; align-items: center;
+            padding: 0.7rem 1rem; border-radius: 999px;
+            border: 1px solid #ddd; background: #fff;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.07);
+        }
+
+        .prompt-input {
+            flex: 1; border: none; outline: none;
+            padding: 0.45rem; font-size: 1rem;
+        }
+
+        .icon-button {
+            width: 32px; height: 32px; display: flex;
+            align-items: center; justify-content: center;
+            border-radius: 50%; border: none;
+            background: transparent; cursor: pointer;
+        }
+
+        .icon-button.primary { background: #111827; color: #fff; }
+    </style>
+</head>
+
+<body>
+
+<div class="layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <div class="sidebar-logo">◎</div>
+
+        <button class="nav-item active" id="newChatBtn">
+            <span class="material-icons">edit</span> New chat
+        </button>
+
+        <button class="nav-item">
+            <span class="material-icons">search</span> Search chats
+        </button>
+
+        <button class="nav-item">
+            <span class="material-icons">bookmark_border</span> Library
+        </button>
+
+        <!-- CHAT LIBRARY -->
+        <ul id="libraryList"></ul>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main">
+        <div class="hero">
+            <h1 class="hero-title">What can I help with?</h1>
+            <p class="hero-subtitle">Ask anything dari tugas kuliah, ide skripsi, sampai penjelasan konsep.</p>
+
+            <div id="resultContainer" class="result-container"></div>
+
+            <!-- PROMPT INPUT -->
+            <form id="promptForm">
+                <div class="prompt-bar">
+                    <button class="icon-button" type="button">
+                        <span class="material-icons">add</span>
+                    </button>
+
+                    <input id="prompt" class="prompt-input" placeholder="Ask anything" autocomplete="off">
+
+                    <button class="icon-button primary" id="submit" type="submit">
+                        <span class="material-icons">arrow_upward</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </main>
+</div>
+
+<!-- SCRIPT -->
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+    const form = document.getElementById("promptForm");
+    const input = document.getElementById("prompt");
+    const container = document.getElementById("resultContainer");
+    const newChatBtn = document.getElementById("newChatBtn");
+    const libraryList = document.getElementById("libraryList");
+
+    let chatHistory = [];
+    let savedChats = []; // menyimpan semua chat
+
+    // -----------------------------
+    //  SUBMIT PERTANYAAN
+    // -----------------------------
+    form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const val = input.value.trim();
+        if (!val) return;
+
+        input.value = "";
+
+        const block = document.createElement("div");
+        block.className = "chat-block";
+
+        block.innerHTML = `
+            <div class="result-label">Your question</div>
+            <div class="result-card">${val}</div>
+
+            <div class="result-label">Answer</div>
+            <div class="result-card">Thinking...</div>
+        `;
+
+        container.appendChild(block);
+
+        chatHistory.push({ q: val, a: "Thinking..." });
+
+        try {
+            const res = await fetch("/generate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ prompt: val })
+            });
+
+            const data = await res.json();
+            const answer = data.result || "No answer.";
+
+            block.querySelectorAll(".result-card")[1].textContent = answer;
+            chatHistory[chatHistory.length - 1].a = answer;
+
+        } catch {
+            block.querySelectorAll(".result-card")[1].textContent = "Error, try again.";
+        }
+    });
+
+    // ----------------------------------------------------
+    //  NEW CHAT → simpan chat sebelumnya ke Library
+    // ----------------------------------------------------
+    newChatBtn.addEventListener("click", () => {
+        if (chatHistory.length > 0) {
+
+            const preview = chatHistory[0].q.slice(0, 25) + "...";
+
+            const item = document.createElement("li");
+            item.className = "library-item";
+            item.textContent = preview;
+
+            const saved = [...chatHistory];
+            const index = savedChats.length;
+
+            savedChats.push(saved);
+
+            item.addEventListener("click", () => {
+                loadChat(index);
+            });
+
+            libraryList.appendChild(item);
+        }
+
+        container.innerHTML = "";
+        chatHistory = [];
+    });
+
+    // ----------------------------------------------------
+    //  LOAD CHAT LAMA
+    // ----------------------------------------------------
+    function loadChat(index) {
+
+        container.innerHTML = "";
+        chatHistory = JSON.parse(JSON.stringify(savedChats[index]));
+
+        chatHistory.forEach(item => {
+            const block = document.createElement("div");
+            block.className = "chat-block";
+
+            block.innerHTML = `
+                <div class="result-label">Your question</div>
+                <div class="result-card">${item.q}</div>
+
+                <div class="result-label">Answer</div>
+                <div class="result-card">${item.a}</div>
+            `;
+
+            container.appendChild(block);
+        });
+    }
+
+    input.focus();
+});
+</script>
+
+</body>
+</html>
